@@ -10,6 +10,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -61,7 +62,9 @@ func main() {
 	viewer := ui.New(files)
 	viewer.SetDropChannel(dropCh)
 	if err := ebiten.RunGame(viewer); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		if !errors.Is(err, ebiten.Termination) {
+			messageBox("Podgląd DXF – błąd", "Program zakończył się błędem:\n"+err.Error(), true)
+		}
 		os.Exit(1)
 	}
 }

@@ -54,12 +54,12 @@ func Hook(windowTitle string, ch chan<- []string) {
 	}()
 }
 
-func wndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
+func wndProc(hwnd uintptr, msg uintptr, wParam, lParam uintptr) uintptr {
 	if msg == wmDropFiles && wParam != 0 {
 		handleDrop(wParam)
 		return 0
 	}
-	ret, _, _ := procCallWindowProc.Call(oldWndProc, hwnd, uintptr(msg), wParam, lParam)
+	ret, _, _ := procCallWindowProc.Call(oldWndProc, hwnd, msg, wParam, lParam)
 	return ret
 }
 

@@ -71,8 +71,7 @@ type Viewer struct {
 }
 
 func New(paths []string) *Viewer {
-	v := &Viewer{whiteImg: ebiten.NewImage(1, 1)}
-	v.whiteImg.Fill(color.White)
+	v := &Viewer{whiteImg: nil}
 	v.menuInstalled, _ = ctxmenu.Installed()
 	for _, p := range paths {
 		l := &Loaded{Path: p, Zoom: 1}
@@ -407,6 +406,14 @@ func (v *Viewer) drawSegs(screen *ebiten.Image, l *Loaded, segs []dxf.Seg, clr c
 	}
 }
 
+func (v *Viewer) whiteImage() *ebiten.Image {
+	if v.whiteImg == nil {
+		v.whiteImg = ebiten.NewImage(1, 1)
+		v.whiteImg.Fill(color.White)
+	}
+	return v.whiteImg
+}
+
 func (v *Viewer) drawTris(screen *ebiten.Image, l *Loaded, tris []dxf.Tri, clr color.RGBA) {
 	if len(tris) == 0 {
 		return
@@ -430,7 +437,7 @@ func (v *Viewer) drawTris(screen *ebiten.Image, l *Loaded, tris []dxf.Tri, clr c
 	}
 	op := &ebiten.DrawTrianglesOptions{AntiAlias: true}
 	op.Address = ebiten.AddressRepeat
-	screen.DrawTriangles(vs, is, v.whiteImg, op)
+	screen.DrawTriangles(vs, is, v.whiteImage(), op)
 }
 
 func (v *Viewer) drawLabels(screen *ebiten.Image, l *Loaded, labels []dxf.Label, clr color.RGBA) {
@@ -472,7 +479,7 @@ func (v *Viewer) drawHelp(screen *ebiten.Image) {
 		"Sterowanie: kółko = zoom, przeciąganie = przesuwanie, F = dopasuj widok,",
 		"Tab / PgUp / PgDn = przełączanie zakładek.",
 	}
-	vh := float64(v.h) / 2 - float64(len(lines))*9
+	vh := float64(v.h)/2 - float64(len(lines))*9
 	for i, s := range lines {
 		text.Draw(screen, s, v.face13(), &text.DrawOptions{
 			LayoutOptions: text.LayoutOptions{PrimaryAlign: text.AlignStart, SecondaryAlign: text.AlignStart},
