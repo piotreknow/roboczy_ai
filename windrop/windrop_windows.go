@@ -57,6 +57,7 @@ func Hook(windowTitle string, ch chan<- []string) {
 			}
 		}()
 		deadline := time.Now().Add(2 * time.Minute)
+		cb := syscall.NewCallback(wndProc)
 		for time.Now().Before(deadline) {
 			t, _ := syscall.UTF16PtrFromString(windowTitle)
 			hwnd, _, _ := procFindWindow.Call(0, uintptr(unsafe.Pointer(t)))
@@ -68,14 +69,13 @@ func Hook(windowTitle string, ch chan<- []string) {
 				time.Sleep(200 * time.Millisecond)
 				continue
 			}
-			procDragAcceptFiles.Call(hwnd, 1)
-			cb := syscall.NewCallback(wndProc)
 			old, _, err := procSetWindowLong.Call(hwnd, gwlpWndproc, cb)
 			if old == 0 {
 				logf("windrop: SetWindowLongPtrW nie powiodło się (err=%v) – ponawiam", err)
 				time.Sleep(200 * time.Millisecond)
 				continue
 			}
+			procDragAcceptFiles.Call(hwnd, 1)
 			oldWndProc = old
 			logf("windrop: okno podpięte (hwnd=%x, stara procedura=%x)", hwnd, old)
 			return

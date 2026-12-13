@@ -94,7 +94,6 @@ func (v *Viewer) SetDropChannel(ch <-chan []string) { v.dropCh = ch }
 
 func (v *Viewer) openFiles(paths []string) {
 	first := len(v.docs)
-	var errs []string
 	for _, p := range paths {
 		if strings.EqualFold(filepath.Ext(p), ".dxf") {
 			l := &Loaded{Path: p, Zoom: 1}
@@ -106,10 +105,6 @@ func (v *Viewer) openFiles(paths []string) {
 		v.toast = "Nie wybrano plików .dxf"
 		v.toastFrames = 240
 		return
-	}
-	if len(errs) > 0 {
-		v.toast = errs[0]
-		v.toastFrames = 240
 	}
 	v.active = first
 	v.activeDoc().ensureFitted(v)
@@ -129,6 +124,12 @@ func (v *Viewer) pickFiles() {
 }
 
 func (v *Viewer) fit(l *Loaded) {
+	if l.Doc == nil {
+		l.Zoom = 1
+		l.CamX, l.CamY = 0, 0
+		l.Fitted = true
+		return
+	}
 	v.w, v.h = ebiten.WindowSize()
 	vw := float64(v.w - 40)
 	vh := float64(v.h - tabBarH - statusH - 40)
@@ -138,7 +139,7 @@ func (v *Viewer) fit(l *Loaded) {
 	bb := l.Doc.BBox
 	dx := bb.Max.X - bb.Min.X
 	dy := bb.Max.Y - bb.Min.Y
-	if l.Doc == nil || dx <= 0 && dy <= 0 {
+	if dx <= 0 && dy <= 0 {
 		l.Zoom = 1
 		l.CamX, l.CamY = 0, 0
 		l.Fitted = true
@@ -163,7 +164,7 @@ func (v *Viewer) fit(l *Loaded) {
 }
 
 func (l *Loaded) ensureFitted(v *Viewer) {
-	if !l.Fitted {
+	if !l.Fitted && l.Doc != nil {
 		v.fit(l)
 	}
 }
