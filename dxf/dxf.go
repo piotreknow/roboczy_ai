@@ -78,8 +78,8 @@ func (p pair) num() float64 {
 }
 
 type rawEntity struct {
-	typ  string
-	ps   []pair
+	typ string
+	ps  []pair
 }
 
 func (e *rawEntity) f(code int, def float64) float64 {
