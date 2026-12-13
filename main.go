@@ -19,6 +19,7 @@ import (
 
 	"dxfviewer/ctxmenu"
 	"dxfviewer/ui"
+	"dxfviewer/windrop"
 )
 
 func main() {
@@ -55,7 +56,11 @@ func main() {
 	ebiten.SetWindowSize(1280, 800)
 	ebiten.SetWindowTitle("Podgląd DXF")
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
-	if err := ebiten.RunGame(ui.New(files)); err != nil {
+	dropCh := make(chan []string, 16)
+	windrop.Hook("Podgląd DXF", dropCh)
+	viewer := ui.New(files)
+	viewer.SetDropChannel(dropCh)
+	if err := ebiten.RunGame(viewer); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

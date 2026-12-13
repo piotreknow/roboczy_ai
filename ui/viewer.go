@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"math"
 	"path/filepath"
+	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -16,6 +17,7 @@ import (
 
 	"dxfviewer/ctxmenu"
 	"dxfviewer/dxf"
+	"dxfviewer/filedlg"
 )
 
 const (
@@ -61,6 +63,11 @@ type Viewer struct {
 	menuInstalled bool
 	toast         string
 	toastFrames   int
+
+	fileBtnRect  [2]float64
+	fileBtnOK    bool
+	dropCh       <-chan []string
+	loadingFiles bool
 }
 
 func New(paths []string) *Viewer {
@@ -81,6 +88,46 @@ func New(paths []string) *Viewer {
 }
 
 func (v *Viewer) activeDoc() *Loaded { return v.docs[v.active] }
+
+// SetDropChannel ustawia kanał, z którego pobierane są ścieżki plików
+// przeciągnięte na okno (zob. pakiet windrop).
+func (v *Viewer) SetDropChannel(ch <-chan []string) { v.dropCh = ch }
+
+func (v *Viewer) openFiles(paths []string) {
+	first := len(v.docs)
+	var errs []string
+	for _, p := range paths {
+		if strings.EqualFold(filepath.Ext(p), ".dxf") {
+			l := &Loaded{Path: p, Zoom: 1}
+			l.Doc, l.Err = dxf.ParseFile(p)
+			v.docs = append(v.docs, l)
+		}
+	}
+	if len(v.docs) == first {
+		v.toast = "Nie wybrano plików .dxf"
+		v.toastFrames = 240
+		return
+	}
+	if len(errs) > 0 {
+		v.toast = errs[0]
+		v.toastFrames = 240
+	}
+	v.active = first
+	v.activeDoc().ensureFitted(v)
+}
+
+func (v *Viewer) pickFiles() {
+	paths, err := filedlg.OpenDXF()
+	if err != nil {
+		v.toast = "Nie udało się otworzyć okna wyboru plików: " + err.Error()
+		v.toastFrames = 300
+		return
+	}
+	if len(paths) == 0 {
+		return
+	}
+	v.openFiles(paths)
+}
 
 func (v *Viewer) fit(l *Loaded) {
 	v.w, v.h = ebiten.WindowSize()
@@ -141,6 +188,14 @@ func (v *Viewer) Update() error {
 	l := v.activeDoc()
 	l.ensureFitted(v)
 
+	select {
+	case paths := <-v.dropCh:
+		if len(paths) > 0 {
+			v.openFiles(paths)
+		}
+	default:
+	}
+
 	_, wy := ebiten.Wheel()
 	if wy != 0 && my >= tabBarH && my < float64(v.h-statusH) {
 		f := math.Pow(1.15, wy)
@@ -171,6 +226,10 @@ func (v *Viewer) Update() error {
 	left := ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)
 
 	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && my < tabBarH {
+		if v.fileBtnOK && mx >= v.fileBtnRect[0] && mx < v.fileBtnRect[1] {
+			v.pickFiles()
+			return nil
+		}
 		for i, r := range v.tabRects {
 			if mx >= r[0] && mx < r[1] {
 				v.active = i
@@ -252,8 +311,20 @@ func (v *Viewer) Draw(screen *ebiten.Image) {
 
 func (v *Viewer) drawTabs(screen *ebiten.Image) {
 	vector.DrawFilledRect(screen, 0, 0, float32(v.w), tabBarH, tabBg, false)
+	f := v.face13()
+	filesLabel := "+ Pliki"
+	fw, _ := text.Measure(filesLabel, f, tabBarH)
+	fw += 24
+	vector.DrawFilledRect(screen, 8, 3, float32(fw), tabBarH-6, tabActiveBg, false)
+	text.Draw(screen, filesLabel, f, &text.DrawOptions{
+		LayoutOptions: text.LayoutOptions{PrimaryAlign: text.AlignCenter, SecondaryAlign: text.AlignCenter},
+		GeoM:          v.tabGeo(8+fw/2, tabBarH/2),
+	})
+	v.fileBtnRect = [2]float64{8, 8 + fw}
+	v.fileBtnOK = true
+
 	v.tabRects = v.tabRects[:0]
-	x := 8.0
+	x := 8.0 + fw + 16
 	for i, d := range v.docs {
 		name := filepath.Base(d.Path)
 		if d.Err != nil {
@@ -391,7 +462,8 @@ func (v *Viewer) drawHelp(screen *ebiten.Image) {
 	lines := []string{
 		"Podgląd DXF",
 		"",
-		"Użycie: PodgladDXF.exe plik1.dxf plik2.dxf ...",
+		"Przeciągnij pliki .dxf na to okno albo kliknij przycisk „+ Pliki”",
+		"w pasku u góry, aby wybrać pliki w eksploratorze.",
 		"",
 		"Przyciskiem w pasku na dole okna dodasz pozycję „Podgląd DXF”",
 		"do menu kontekstowego plików .dxf w Eksploratorze Windows",
