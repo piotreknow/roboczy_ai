@@ -1,6 +1,6 @@
 # Podgląd DXF
 
-Szybka przeglądarka plików **DXF** dla Windows, napisana w **C# / .NET 8 (WinForms)** — jeden plik `.exe`, bez instalacji i bez wymaganego środowiska .NET (wersja self-contained).
+Szybka przeglądarka plików **DXF** dla Windows, napisana w **C# / .NET 10 (WinForms)** — jeden plik `.exe` (~220 KB), bez instalacji.
 
 ## Funkcje
 
@@ -13,11 +13,10 @@ Szybka przeglądarka plików **DXF** dla Windows, napisana w **C# / .NET 8 (WinF
 
 ## Użycie
 
-1. Pobierz z katalogu `dist/` jeden z dwóch wariantów:
-   - **`PodgladDXF.exe`** (~66 MB, self-contained) — działa wszędzie, nie wymaga zainstalowanego .NET; pierwsze uruchomienie może potrwać 1–2 s dłużej,
-   - **`PodgladDXF-light.exe`** (~210 KB, framework-dependent) — wymaga zainstalowanego **[.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0)**; uruchamia się natychmiast.
-2. Uruchom program i korzystaj: przeciągnij pliki na okno albo kliknij **„+ Pliki”**.
-3. Kliknij **„Zainstaluj w menu kontekstowym”**, aby klik prawym przyciskiem na pliku `.dxf` otwierał podgląd (alternatywnie: `PodgladDXF.exe /install` z linii poleceń; `/uninstall` usuwa wpis).
+1. Pobierz **`dist/PodgladDXF-light.exe`** (framework-dependent).
+2. Zainstaluj **[.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0)** — program tego wymaga (wystarczy zwykła instalacja, bez uprawnień administratora przy instalacji per-user).
+3. Uruchom program i korzystaj: przeciągnij pliki na okno albo kliknij **„+ Pliki”**.
+4. Kliknij **„Zainstaluj w menu kontekstowym”**, aby klik prawym przyciskiem na pliku `.dxf` otwierał podgląd (alternatywnie: `PodgladDXF-light.exe /install` z linii poleceń; `/uninstall` usuwa wpis).
 
 ## Struktura projektu
 
@@ -26,21 +25,17 @@ Szybka przeglądarka plików **DXF** dla Windows, napisana w **C# / .NET 8 (WinF
 | `DxfLib/` | Parser DXF (czysty .NET, bez GUI) |
 | `DxfLib.Tests/` | Testy parsera (xunit, `dotnet test`) |
 | `PodgladDXF/` | Aplikacja WinForms |
-| `dist/` | Zbudowany `PodgladDXF.exe` (Windows x64, single-file) |
+| `dist/` | Zbudowany `PodgladDXF-light.exe` (Windows x64, single-file, framework-dependent) |
 
 ## Budowanie ze źródeł
 
-Wymagany .NET SDK 8.0:
+Wymagany .NET SDK 10.0:
 
 ```
 dotnet test DxfLib.Tests
-dotnet publish PodgladDXF -c Release -r win-x64 --self-contained true ^
-  -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true ^
-  -p:IncludeNativeLibrariesForSelfExtract=true -o dist-publish
-
-wariant lekki (wymaga .NET 8 Desktop Runtime):
+wariant lekki (wymaga .NET 10 Desktop Runtime x64):
 dotnet publish PodgladDXF -c Release -r win-x64 --self-contained false ^
-  -p:PublishSingleFile=true -o dist-publish-fdd
+  -p:PublishSingleFile=true -o dist-publish
 ```
 
 ## Ograniczenia
