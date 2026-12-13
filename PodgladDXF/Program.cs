@@ -27,8 +27,52 @@ internal static class Program
 
         var files = args.Where(a => string.Equals(Path.GetExtension(a), ".dxf", StringComparison.OrdinalIgnoreCase)).ToList();
 
+        Log("start, args=[" + string.Join(", ", args) + "]");
+
         ApplicationConfiguration.Initialize();
-        Application.Run(new MainForm(files));
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => Report("ThreadException", e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Report("UnhandledException", e.ExceptionObject as Exception);
+
+        try
+        {
+            Application.Run(new MainForm(files));
+        }
+        catch (Exception ex)
+        {
+            Report("Main", ex);
+            throw;
+        }
+
+        Log("koniec");
+    }
+
+    private static void Report(string source, Exception? ex)
+    {
+        Log(source + ": " + ex);
+        try
+        {
+            MessageBox.Show("Wystąpił błąd:\n\n" + ex, "Podgląd DXF",
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        catch
+        {
+            // okno błędu jest dodatkowe – log wystarczy
+        }
+    }
+
+    internal static void Log(string message)
+    {
+        try
+        {
+            File.AppendAllText(
+                Path.Combine(Path.GetTempPath(), "PodgladDXF.log"),
+                DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + " " + message + Environment.NewLine);
+        }
+        catch
+        {
+            // brak możliwości zapisu logu nie może zatrzymać programu
+        }
     }
 
     private static void RunInstall(bool remove)
