@@ -5,6 +5,7 @@
 package windrop
 
 import (
+	"fmt"
 	"syscall"
 	"time"
 	"unsafe"
@@ -23,6 +24,7 @@ var (
 	procFindWindow      = moduser32.NewProc("FindWindowW")
 	procSetWindowLong   = moduser32.NewProc("SetWindowLongPtrW")
 	procCallWindowProc  = moduser32.NewProc("CallWindowProcW")
+	procDefWindowProc   = moduser32.NewProc("DefWindowProcW")
 	procDragAcceptFiles = modshell32.NewProc("DragAcceptFiles")
 	procDragQueryFile   = modshell32.NewProc("DragQueryFileW")
 	procDragFinish      = modshell32.NewProc("DragFinish")
@@ -33,24 +35,45 @@ var (
 	filesCh    chan<- []string
 )
 
+// OnLog, jeśli ustawione, odbiera komunikaty diagnostyczne hooka.
+var OnLog func(string)
+
+func logf(format string, args ...interface{}) {
+	if OnLog != nil {
+		OnLog(fmt.Sprintf(format, args...))
+	}
+}
+
 // Hook czeka na okno o podanym tytule i włącza dla niego drag&drop plików.
 // Ścieżki przeciągniętych plików trafiają do kanału ch.
 func Hook(windowTitle string, ch chan<- []string) {
 	filesCh = ch
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				logf("windrop: panika w hooku: %v", r)
+			}
+		}()
 		deadline := time.Now().Add(2 * time.Minute)
 		for time.Now().Before(deadline) {
 			t, _ := syscall.UTF16PtrFromString(windowTitle)
 			hwnd, _, _ := procFindWindow.Call(0, uintptr(unsafe.Pointer(t)))
-			if hwnd != 0 {
-				procDragAcceptFiles.Call(hwnd, 1)
-				cb := syscall.NewCallback(wndProc)
-				old, _, _ := procSetWindowLong.Call(hwnd, gwlpWndproc, cb)
-				oldWndProc = old
+			if hwnd == 0 {
+				time.Sleep(200 * time.Millisecond)
+				continue
+			}
+			procDragAcceptFiles.Call(hwnd, 1)
+			cb := syscall.NewCallback(wndProc)
+			old, _, err := procSetWindowLong.Call(hwnd, gwlpWndproc, cb)
+			if old == 0 {
+				logf("windrop: SetWindowLongPtrW nie powiodło się (err=%v) – drag&drop wyłączony", err)
 				return
 			}
-			time.Sleep(200 * time.Millisecond)
+			oldWndProc = old
+			logf("windrop: okno podpięte (hwnd=%x, stara procedura=%x)", hwnd, old)
+			return
 		}
+		logf("windrop: nie znaleziono okna w ciągu 2 minut")
 	}()
 }
 
@@ -58,6 +81,10 @@ func wndProc(hwnd uintptr, msg uintptr, wParam, lParam uintptr) uintptr {
 	if msg == wmDropFiles && wParam != 0 {
 		handleDrop(wParam)
 		return 0
+	}
+	if oldWndProc == 0 {
+		ret, _, _ := procDefWindowProc.Call(hwnd, msg, wParam, lParam)
+		return ret
 	}
 	ret, _, _ := procCallWindowProc.Call(oldWndProc, hwnd, msg, wParam, lParam)
 	return ret
@@ -83,6 +110,7 @@ func handleDrop(hdrop uintptr) {
 	if len(paths) == 0 || filesCh == nil {
 		return
 	}
+	logf("windrop: upuszczono %d plików", len(paths))
 	select {
 	case filesCh <- paths:
 	default:
