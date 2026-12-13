@@ -1,40 +1,40 @@
 # Podgląd DXF
 
-Szybka, lekka przeglądarka plików **DXF** dla Windows — jeden plik `.exe`, bez instalacji.
+Szybka przeglądarka plików **DXF** dla Windows, napisana w **C# / .NET 8 (WinForms)** — jeden plik `.exe`, bez instalacji i bez wymaganego środowiska .NET (wersja self-contained).
 
 ## Funkcje
 
-- Podgląd rysunków DXF (ASCII, R12–R2018): linie, polilinie (z wypukłością/łukami), okręgi, łuki, elipsy, splajny, bloki (INSERT z rotacją/skalą/tablicami), teksty (TEXT/MTEXT), SOLID/3DFACE, LEADER.
+- Podgląd rysunków DXF (ASCII, R12–R2018): linie, polilinie (z łukami „bulge”), okręgi, łuki, elipsy, splajny, bloki (INSERT z rotacją/skalą/tablicami), teksty (TEXT/MTEXT), SOLID/3DFACE, LEADER.
 - Kolory ACI (przybliżona paleta) oraz true color (kod 420), kolory warstw.
-- Zoom kółkiem myszy, przesuwanie przeciąganiem, dopasowanie widoku (F).
-- Wiele plików naraz w zakładkach (Tab / PgUp / PgDn).
+- **Przeciągnij pliki `.dxf` myszką na okno** — każdy plik to zakładka.
+- Przycisk **„+ Pliki”** — systemowy eksplorator z zaznaczaniem wielu plików.
+- Przycisk **„Zainstaluj w menu kontekstowym”** — dodaje pozycję **„Podgląd DXF”** dla plików `.dxf` w Eksploratorze Windows (rejestr HKCU, bez uprawnień administratora); po instalacji ten sam przycisk usuwa wpis.
+- Zoom kółkiem myszy w miejscu kursora, przesuwanie przeciąganiem, dopasowanie widoku (F), zakładki (Tab / PgUp / PgDn).
 
 ## Użycie
 
 1. Pobierz `dist/PodgladDXF.exe` i zapisz w dowolnym folderze.
-2. Uruchom program — okno można od razu używać:
-   - **przeciągnij pliki `.dxf` myszką na okno**, albo
-   - kliknij przycisk **„+ Pliki”** w pasku u góry, aby wybrać pliki w eksploratorze (można zaznaczyć kilka naraz).
-3. Aby klik plikiem `.dxf` prawym przyciskiem otwierał podgląd, kliknij przycisk **„Zainstaluj w menu kontekstowym”** w pasku na dole okna (albo uruchom raz `PodgladDXF.exe /install` z linii poleceń). Przycisk działa dwukierunkowo — po instalacji zmienia się w **„Usuń z menu kontekstowego”**.
+2. Uruchom program i korzystaj: przeciągnij pliki na okno albo kliknij **„+ Pliki”**.
+3. Kliknij **„Zainstaluj w menu kontekstowym”**, aby klik prawym przyciskiem na pliku `.dxf` otwierał podgląd (alternatywnie: `PodgladDXF.exe /install` z linii poleceń; `/uninstall` usuwa wpis).
 
-   Wpis trafia do rejestru użytkownika (HKCU) — nie wymaga uprawnień administratora.
+## Struktura projektu
 
-## Sterowanie
-
-| Klawisz / mysz | Działanie |
+| Katalog | Zawartość |
 |---|---|
-| Kółko myszy | zoom (w miejscu kursora) |
-| Lewy/środkowy przycisk + przeciąganie | przesuwanie widoku |
-| F / Home | dopasuj widok do rysunku |
-| `+` / `-` | zoom |
-| Tab, PgUp, PgDn | przełączanie zakładek |
+| `DxfLib/` | Parser DXF (czysty .NET, bez GUI) |
+| `DxfLib.Tests/` | Testy parsera (xunit, `dotnet test`) |
+| `PodgladDXF/` | Aplikacja WinForms |
+| `dist/` | Zbudowany `PodgladDXF.exe` (Windows x64, single-file) |
 
 ## Budowanie ze źródeł
 
-Wymagany Go 1.21+:
+Wymagany .NET SDK 8.0:
 
 ```
-go build -trimpath -ldflags "-s -w -H windowsgui" -o dist/PodgladDXF.exe .
+dotnet test DxfLib.Tests
+dotnet publish PodgladDXF -c Release -r win-x64 --self-contained true ^
+  -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true ^
+  -p:IncludeNativeLibrariesForSelfExtract=true -o dist-publish
 ```
 
 ## Ograniczenia
