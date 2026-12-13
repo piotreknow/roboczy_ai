@@ -14,6 +14,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 	"golang.org/x/image/font/gofont/goregular"
 
+	"dxfviewer/ctxmenu"
 	"dxfviewer/dxf"
 )
 
@@ -54,11 +55,18 @@ type Viewer struct {
 	lastY     float64
 	tabRects  [][2]float64
 	hoverText string
+
+	btnRect       [2]float64
+	btnRectOK     bool
+	menuInstalled bool
+	toast         string
+	toastFrames   int
 }
 
 func New(paths []string) *Viewer {
 	v := &Viewer{whiteImg: ebiten.NewImage(1, 1)}
 	v.whiteImg.Fill(color.White)
+	v.menuInstalled, _ = ctxmenu.Installed()
 	for _, p := range paths {
 		l := &Loaded{Path: p, Zoom: 1}
 		l.Doc, l.Err = dxf.ParseFile(p)
@@ -169,6 +177,9 @@ func (v *Viewer) Update() error {
 				break
 			}
 		}
+	} else if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && v.btnRectOK &&
+		my >= float64(v.h-statusH) && mx >= v.btnRect[0] && mx < v.btnRect[1] {
+		v.toggleContextMenu()
 	} else if left && my >= tabBarH && my < float64(v.h-statusH) {
 		pan = true
 		v.dragBtn = ebiten.MouseButtonLeft
@@ -187,7 +198,31 @@ func (v *Viewer) Update() error {
 	} else {
 		v.dragging = false
 	}
+	if v.toastFrames > 0 {
+		v.toastFrames--
+	}
 	return nil
+}
+
+func (v *Viewer) toggleContextMenu() {
+	var err error
+	if v.menuInstalled {
+		err = ctxmenu.Uninstall()
+	} else {
+		err = ctxmenu.Install()
+	}
+	if err != nil {
+		v.toast = "Nie udało się: " + err.Error()
+		v.toastFrames = 360
+		return
+	}
+	v.menuInstalled = !v.menuInstalled
+	if v.menuInstalled {
+		v.toast = "Dodano „Podgląd DXF” do menu kontekstowego plików .dxf"
+	} else {
+		v.toast = "Usunięto wpis „Podgląd DXF” z menu kontekstowego"
+	}
+	v.toastFrames = 360
 }
 
 func clampZoom(z float64) float64 {
@@ -358,9 +393,9 @@ func (v *Viewer) drawHelp(screen *ebiten.Image) {
 		"",
 		"Użycie: PodgladDXF.exe plik1.dxf plik2.dxf ...",
 		"",
-		"Aby dodać pozycję „Podgląd DXF” do menu kontekstowego plików .dxf",
-		"w Eksploratorze Windows, uruchom:  PodgladDXF.exe /install",
-		"(usunięcie wpisu:  PodgladDXF.exe /uninstall)",
+		"Przyciskiem w pasku na dole okna dodasz pozycję „Podgląd DXF”",
+		"do menu kontekstowego plików .dxf w Eksploratorze Windows",
+		"(bez uprawnień administratora; usunięcie tym samym przyciskiem).",
 		"",
 		"Sterowanie: kółko = zoom, przeciąganie = przesuwanie, F = dopasuj widok,",
 		"Tab / PgUp / PgDn = przełączanie zakładek.",
@@ -396,6 +431,54 @@ func (v *Viewer) drawStatus(screen *ebiten.Image, l *Loaded) {
 	text.Draw(screen, s, v.face13(), &text.DrawOptions{
 		LayoutOptions: text.LayoutOptions{PrimaryAlign: text.AlignStart, SecondaryAlign: text.AlignCenter},
 		GeoM:          v.tabGeoSimple(10, y+statusH/2),
+	})
+	v.drawContextMenuButton(screen, y)
+	v.drawToast(screen, y)
+}
+
+func (v *Viewer) drawContextMenuButton(screen *ebiten.Image, y float64) {
+	f := v.face13()
+	if f == nil {
+		return
+	}
+	label := "Zainstaluj w menu kontekstowym"
+	clr := color.RGBA{0x2f, 0x6f, 0xd0, 0xff}
+	if v.menuInstalled {
+		label = "Usuń z menu kontekstowego"
+		clr = color.RGBA{0x5a, 0x62, 0x6e, 0xff}
+	}
+	w, _ := text.Measure(label, f, statusH)
+	w += 40
+	x := float64(v.w) - w - 12
+	vector.DrawFilledRect(screen, float32(x), float32(y+4), float32(w), statusH-8, clr, false)
+	text.Draw(screen, label, f, &text.DrawOptions{
+		LayoutOptions: text.LayoutOptions{PrimaryAlign: text.AlignCenter, SecondaryAlign: text.AlignCenter},
+		GeoM:          v.tabGeo(x+w/2, y+statusH/2),
+	})
+	if v.menuInstalled {
+		vector.DrawFilledCircle(screen, float32(x+12), float32(y+statusH/2), 3, color.RGBA{0x4c, 0xc3, 0x6a, 0xff}, true)
+	}
+	v.btnRect = [2]float64{x, x + w}
+	v.btnRectOK = true
+}
+
+func (v *Viewer) drawToast(screen *ebiten.Image, statusY float64) {
+	if v.toastFrames <= 0 || v.toast == "" {
+		return
+	}
+	f := v.face13()
+	if f == nil {
+		return
+	}
+	w, h := text.Measure(v.toast, f, statusH)
+	w += 32
+	bx := (float64(v.w) - w) / 2
+	by := statusY - h - 18
+	vector.DrawFilledRect(screen, float32(bx), float32(by), float32(w), float32(h)+14, color.RGBA{0x26, 0x2b, 0x33, 0xf0}, true)
+	vector.DrawFilledRect(screen, float32(bx), float32(by), 3, float32(h)+14, color.RGBA{0x4c, 0xc3, 0x6a, 0xff}, true)
+	text.Draw(screen, v.toast, f, &text.DrawOptions{
+		LayoutOptions: text.LayoutOptions{PrimaryAlign: text.AlignCenter, SecondaryAlign: text.AlignCenter},
+		GeoM:          v.tabGeo(bx+w/2, by+(h+14)/2),
 	})
 }
 

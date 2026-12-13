@@ -12,13 +12,9 @@ Szybka, lekka przeglądarka plików **DXF** dla Windows — jeden plik `.exe`, b
 ## Użycie
 
 1. Pobierz `dist/PodgladDXF.exe` i zapisz w dowolnym folderze.
-2. Aby dodać pozycję **„Podgląd DXF”** do menu kontekstowego plików `.dxf` w Eksploratorze Windows, uruchom raz:
+2. Uruchom program i kliknij przycisk **„Zainstaluj w menu kontekstowym”** w pasku na dole okna (albo uruchom raz `PodgladDXF.exe /install` z linii poleceń). Przycisk działa dwukierunkowo — po instalacji zmienia się w **„Usuń z menu kontekstowego”**.
 
-   ```
-   PodgladDXF.exe /install
-   ```
-
-   Wpis trafia do rejestru użytkownika (HKCU) — nie wymaga uprawnień administratora. Usunięcie: `PodgladDXF.exe /uninstall`.
+   Wpis trafia do rejestru użytkownika (HKCU) — nie wymaga uprawnień administratora.
 3. Kliknij plik `.dxf` prawym przyciskiem myszy i wybierz **Podgląd DXF** (przy zaznaczeniu kilku plików każdy otworzy się w osobnym oknie), albo przeciągnij pliki na ikonę programu.
 
 ## Sterowanie
