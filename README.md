@@ -13,7 +13,9 @@ Szybka przeglądarka plików **DXF** dla Windows, napisana w **C# / .NET 8 (WinF
 
 ## Użycie
 
-1. Pobierz `dist/PodgladDXF.exe` i zapisz w dowolnym folderze.
+1. Pobierz z katalogu `dist/` jeden z dwóch wariantów:
+   - **`PodgladDXF.exe`** (~66 MB, self-contained) — działa wszędzie, nie wymaga zainstalowanego .NET; pierwsze uruchomienie może potrwać 1–2 s dłużej,
+   - **`PodgladDXF-light.exe`** (~210 KB, framework-dependent) — wymaga zainstalowanego **[.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0)**; uruchamia się natychmiast.
 2. Uruchom program i korzystaj: przeciągnij pliki na okno albo kliknij **„+ Pliki”**.
 3. Kliknij **„Zainstaluj w menu kontekstowym”**, aby klik prawym przyciskiem na pliku `.dxf` otwierał podgląd (alternatywnie: `PodgladDXF.exe /install` z linii poleceń; `/uninstall` usuwa wpis).
 
@@ -35,6 +37,10 @@ dotnet test DxfLib.Tests
 dotnet publish PodgladDXF -c Release -r win-x64 --self-contained true ^
   -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true ^
   -p:IncludeNativeLibrariesForSelfExtract=true -o dist-publish
+
+wariant lekki (wymaga .NET 8 Desktop Runtime):
+dotnet publish PodgladDXF -c Release -r win-x64 --self-contained false ^
+  -p:PublishSingleFile=true -o dist-publish-fdd
 ```
 
 ## Ograniczenia
