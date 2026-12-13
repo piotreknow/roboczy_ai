@@ -6,6 +6,7 @@ package windrop
 
 import (
 	"fmt"
+	"os"
 	"syscall"
 	"time"
 	"unsafe"
@@ -21,13 +22,14 @@ var (
 	moduser32  = syscall.NewLazyDLL("user32.dll")
 	modshell32 = syscall.NewLazyDLL("shell32.dll")
 
-	procFindWindow      = moduser32.NewProc("FindWindowW")
-	procSetWindowLong   = moduser32.NewProc("SetWindowLongPtrW")
-	procCallWindowProc  = moduser32.NewProc("CallWindowProcW")
-	procDefWindowProc   = moduser32.NewProc("DefWindowProcW")
-	procDragAcceptFiles = modshell32.NewProc("DragAcceptFiles")
-	procDragQueryFile   = modshell32.NewProc("DragQueryFileW")
-	procDragFinish      = modshell32.NewProc("DragFinish")
+	procFindWindow               = moduser32.NewProc("FindWindowW")
+	procSetWindowLong            = moduser32.NewProc("SetWindowLongPtrW")
+	procCallWindowProc           = moduser32.NewProc("CallWindowProcW")
+	procDefWindowProc            = moduser32.NewProc("DefWindowProcW")
+	procGetWindowThreadProcessId = moduser32.NewProc("GetWindowThreadProcessId")
+	procDragAcceptFiles          = modshell32.NewProc("DragAcceptFiles")
+	procDragQueryFile            = modshell32.NewProc("DragQueryFileW")
+	procDragFinish               = modshell32.NewProc("DragFinish")
 )
 
 var (
@@ -62,19 +64,32 @@ func Hook(windowTitle string, ch chan<- []string) {
 				time.Sleep(200 * time.Millisecond)
 				continue
 			}
+			if !sameProcess(hwnd) {
+				time.Sleep(200 * time.Millisecond)
+				continue
+			}
 			procDragAcceptFiles.Call(hwnd, 1)
 			cb := syscall.NewCallback(wndProc)
 			old, _, err := procSetWindowLong.Call(hwnd, gwlpWndproc, cb)
 			if old == 0 {
-				logf("windrop: SetWindowLongPtrW nie powiodło się (err=%v) – drag&drop wyłączony", err)
-				return
+				logf("windrop: SetWindowLongPtrW nie powiodło się (err=%v) – ponawiam", err)
+				time.Sleep(200 * time.Millisecond)
+				continue
 			}
 			oldWndProc = old
 			logf("windrop: okno podpięte (hwnd=%x, stara procedura=%x)", hwnd, old)
 			return
 		}
-		logf("windrop: nie znaleziono okna w ciągu 2 minut")
+		logf("windrop: nie udało się podpiąć okna w ciągu 2 minut – drag&drop wyłączony")
 	}()
+}
+
+// sameProcess sprawdza, czy okno należy do naszego procesu
+// (FindWindow może trafić na okno w trakcie odtwarzania przez Ebiten).
+func sameProcess(hwnd uintptr) bool {
+	var pid uint32
+	procGetWindowThreadProcessId.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+	return pid != 0 && pid == uint32(os.Getpid())
 }
 
 func wndProc(hwnd uintptr, msg uintptr, wParam, lParam uintptr) uintptr {

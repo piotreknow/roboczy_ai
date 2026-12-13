@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -26,6 +27,10 @@ import (
 )
 
 var logFile *os.File
+
+func panicStack() string {
+	return string(debug.Stack())
+}
 
 func logf(format string, args ...interface{}) {
 	if logFile == nil {
@@ -47,6 +52,13 @@ func openLog() {
 func main() {
 	openLog()
 	logf("start, args=%v", os.Args)
+	defer func() {
+		if r := recover(); r != nil {
+			logf("PANIKA: %v\n%s", r, panicStack())
+			messageBox("Podgląd DXF – błąd krytyczny", fmt.Sprintf("Program przerwał działanie:\n%v\n\nSzczegóły: %%TEMP%%\\PodgladDXF.log", r), true)
+			os.Exit(1)
+		}
+	}()
 
 	args := os.Args[1:]
 	noDrop := false
